@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#0a2540"/>
+<meta name="description" content="Crowd-sourced rural road mapping for India"/>
+<title>RuralRoads India — Map the Unmapped</title>
+<link rel="manifest" href="/manifest.json"/>
+
+<!-- Mappls Maps SDK -->
+<script src="https://apis.mappls.com/advancedmaps/api/{MAPPLS_API_KEY}/map_sdk?layer=vector&v=3.0&callback=initMap" defer></script>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+
+<style>
+/* ═══════════════════════════════════════════════════════
+   DESIGN SYSTEM — earthy infrastructure meets digital
+   ═══════════════════════════════════════════════════════ */
+:root {
+  --ink:        #0a1628;
+  --ink-light:  #1e3a5f;
+  --sky:        #0057b7;
+  --sky-bright: #0ea5e9;
+  --saffron:    #f97316;
+  --saffron-lt: #fef3c7;
+  --green:      #16a34a;
+  --green-lt:   #dcfce7;
+  --red:        #dc2626;
+  --red-lt:     #fee2e2;
+  --amber:      #d97706;
+  --amber-lt:   #fef9c3;
+  --cream:      #fafaf7;
+  --muted:      #64748b;
+  --border:     #e2e8f0;
+  --card:       #ffffff;
+  --shadow:     0 1px 3px rgba(0,0,0,.08), 0 4px 16px rgba(0,0,0,.06);
+  --shadow-lg:  0 8px 32px rgba(0,0,0,.12);
+  --radius:     12px;
+  --font:       'Sora', sans-serif;
+  --mono:       'JetBrains Mono', monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: var(--font);
+  background: var(--cream);
+  color: var(--ink);
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Top Bar ─────────────────────────────────────────── */
+.topbar {
+  height: 56px;
+  background: var(--ink);
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  gap: 12px;
+  z-index: 1000;
+  flex-shrink: 0;
+  border-bottom: 2px solid var(--saffron);
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: -.3px;
+}
+
+.logo-icon {
+  width: 28px;
+  height: 28px;
+  background: var(--saffron);
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.topbar-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-pill {
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 20px;
+  font-family: var(--mono);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-pill.online  { background: #064e3b; color: #6ee7b7; }
+.status-pill.offline { background: #7f1d1d; color: #fca5a5; }
+.status-pill::before { content: '●'; font-size: 8px; }
+
+.user-btn {
+  background: rgba(255,255,255,.1);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,.15);
+  border-radius: 8px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: background .15s;
+}
+.user-btn:hover { background: rgba(255,255,255,.18); }
+
+/* ── Main layout ─────────────────────────────────────── */
+.main {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+}
+
+/* ── Map ─────────────────────────────────────────────── */
+#map {
+  flex: 1;
+  background: #1a3a5c;
+  position: relative;
+}
+
+/* ── Side Panel ──────────────────────────────────────── */
+.panel {
+  width: 360px;
+  background: var(--card);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 100;
+  flex-shrink: 0;
+}
+
+@media (max-width: 700px) {
+  .panel {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    width: 100%;
+    height: 60%;
+    border-left: none;
+    border-top: 2px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    box-shadow: var(--shadow-lg);
+  }
+  .map-fab { display: flex !important; }
+}
+
+.panel-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 12px 4px;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all .15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.tab-btn.active {
+  color: var(--sky);
+  border-bottom-color: var(--sky);
+}
+.tab-btn:hover:not(.active) { color: var(--ink); }
+
+.panel-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+/* ── Section heading ─────────────────────────────────── */
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Form elements ───────────────────────────────────── */
+.form-group {
+  margin-bottom: 14px;
+}
+
+label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+
+input, select, textarea {
+  width: 100%;
+  padding: 9px 12px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  font-family: var(--font);
+  font-size: 14px;
+  color: var(--ink);
+  background: #fff;
+  transition: border-color .15s;
+  outline: none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--sky);
+  box-shadow: 0 0 0 3px rgba(0,87,183,.08);
+}
+
+/* ── Buttons ─────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: none;
+  border-radius: 9px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s;
+  text-decoration: none;
+}
+
+.btn-primary {
+  background: var(--sky);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--ink-light); }
+
+.btn-saffron {
+  background: var(--saffron);
+  color: #fff;
+}
+.btn-saffron:hover { background: #ea6a00; }
+
+.btn-green {
+  background: var(--green);
+  color: #fff;
+}
+.btn-green:hover { background: #15803d; }
+
+.btn-outline {
+  background: transparent;
+  color: var(--sky);
+  border: 1.5px solid var(--sky);
+}
+.btn-outline:hover { background: rgba(0,87,183,.05); }
+
+.btn-danger {
+  background: var(--red);
+  color: #fff;
+}
+
+.btn-sm { padding: 6px 12px; font-size: 12px; }
+.btn-full { width: 100%; }
+
+/* ── Toolbar on map ──────────────────────────────────── */
+.map-toolbar {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 500;
+}
+
+.map-tool-btn {
+  width: 40px;
+  height: 40px;
+  background: #fff;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  font-size: 16px;
+  box-shadow: var(--shadow);
+  transition: all .15s;
+  position: relative;
+}
+.map-tool-btn:hover { border-color: var(--sky); }
+.map-tool-btn.active {
+  background: var(--sky);
+  border-color: var(--sky);
+  color: #fff;
+}
+.map-tool-btn[title]:hover::after {
+  content: attr(title);
+  position: absolute;
+  left: 48px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: var(--ink);
+  color: #fff;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  font-family: var(--font);
+  pointer-events: none;
+}
+
+/* ── Map FAB (mobile) ────────────────────────────────── */
+.map-fab {
+  display: none;
+  position: fixed;
+  bottom: 62%;
+  right: 16px;
+  width: 52px;
+  height: 52px;
+  background: var(--saffron);
+  border-radius: 50%;
+  border: none;
+  color: #fff;
+  font-size: 22px;
+  cursor: pointer;
+  box-shadow: 0 4px 16px rgba(249,115,22,.4);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Legend ──────────────────────────────────────────── */
+.map-legend {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background: rgba(255,255,255,.95);
+  backdrop-filter: blur(8px);
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: var(--shadow);
+  z-index: 500;
+  font-size: 12px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+.legend-item:last-child { margin-bottom: 0; }
+
+.legend-line {
+  width: 24px;
+  height: 3px;
+  border-radius: 2px;
+}
+
+/* ── Road cards ──────────────────────────────────────── */
+.road-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all .15s;
+  position: relative;
+}
+.road-card:hover { border-color: var(--sky); box-shadow: var(--shadow); }
+
+.road-card-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.road-card-title {
+  font-size: 13px;
+  font-weight: 600;
+  flex: 1;
+}
+
+.badge-status {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 20px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+.badge-status.verified { background: var(--green-lt); color: var(--green); }
+.badge-status.pending  { background: var(--amber-lt); color: var(--amber); }
+.badge-status.rejected { background: var(--red-lt);   color: var(--red);   }
+
+.road-card-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+/* ── Confidence bar ──────────────────────────────────── */
+.confidence-bar {
+  width: 100%;
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+.confidence-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width .3s;
+}
+.confidence-fill.high   { background: var(--green); }
+.confidence-fill.medium { background: var(--amber); }
+.confidence-fill.low    { background: var(--red);   }
+
+/* ── Score card ──────────────────────────────────────── */
+.score-card {
+  background: linear-gradient(135deg, var(--ink) 0%, var(--ink-light) 100%);
+  color: #fff;
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.score-main {
+  font-size: 36px;
+  font-weight: 700;
+  font-family: var(--mono);
+  color: var(--saffron);
+  line-height: 1;
+}
+
+.score-label {
+  font-size: 12px;
+  color: rgba(255,255,255,.6);
+  margin-top: 2px;
+}
+
+.score-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.score-stat {
+  text-align: center;
+  background: rgba(255,255,255,.07);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.score-stat-value {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--mono);
+}
+
+.score-stat-label {
+  font-size: 10px;
+  color: rgba(255,255,255,.5);
+  margin-top: 2px;
+}
+
+/* ── Badges ──────────────────────────────────────────── */
+.badges-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.badge-pill {
+  background: var(--saffron-lt);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ── Leaderboard ─────────────────────────────────────── */
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.lb-row:last-child { border-bottom: none; }
+
+.lb-rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--border);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--mono);
+  flex-shrink: 0;
+}
+
+.lb-rank.gold   { background: #fbbf24; color: #fff; }
+.lb-rank.silver { background: #9ca3af; color: #fff; }
+.lb-rank.bronze { background: #d97706; color: #fff; }
+
+.lb-name { flex: 1; font-size: 13px; font-weight: 500; }
+.lb-score { font-size: 12px; font-family: var(--mono); color: var(--sky); font-weight: 600; }
+
+/* ── Toast ───────────────────────────────────────────── */
+.toast-container {
+  position: fixed;
+  top: 70px;
+  right: 16px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toast {
+  background: var(--ink);
+  color: #fff;
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-size: 13px;
+  max-width: 300px;
+  box-shadow: var(--shadow-lg);
+  animation: slideIn .2s ease;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toast.success { border-left: 3px solid var(--green); }
+.toast.error   { border-left: 3px solid var(--red); }
+.toast.info    { border-left: 3px solid var(--sky); }
+.toast.warning { border-left: 3px solid var(--amber); }
+
+@keyframes slideIn {
+  from { transform: translateX(20px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+/* ── Auth overlay ────────────────────────────────────── */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10,22,40,.85);
+  backdrop-filter: blur(8px);
+  z-index: 5000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.auth-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 32px;
+  width: 100%;
+  max-width: 380px;
+  box-shadow: var(--shadow-lg);
+}
+
+.auth-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.auth-subtitle {
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+.auth-switch {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 16px;
+}
+.auth-switch a { color: var(--sky); cursor: pointer; font-weight: 500; }
+
+/* ── Upload zone ─────────────────────────────────────── */
+.upload-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  text-align: center;
+  color: var(--muted);
+  cursor: pointer;
+  transition: all .15s;
+  font-size: 13px;
+}
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--sky);
+  background: rgba(0,87,183,.03);
+  color: var(--sky);
+}
+
+/* ── Validation report ───────────────────────────────── */
+.val-report {
+  background: var(--cream);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px;
+  font-size: 12px;
+  font-family: var(--mono);
+}
+
+.val-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-bottom: 1px solid rgba(0,0,0,.05);
+}
+.val-item:last-child { border-bottom: none; }
+
+/* ── Scrollbar ───────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* ── Admin panel ─────────────────────────────────────── */
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.admin-stat-card {
+  background: var(--cream);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  text-align: center;
+}
+
+.admin-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  font-family: var(--mono);
+  color: var(--sky);
+}
+
+.admin-stat-label {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+/* ── Lang toggle ─────────────────────────────────────── */
+.lang-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.lang-btn {
+  flex: 1;
+  padding: 6px;
+  border: none;
+  background: none;
+  font-family: var(--font);
+  font-size: 12px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.lang-btn.active { background: var(--sky); color: #fff; }
+
+/* ── Loading ─────────────────────────────────────────── */
+.spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255,255,255,.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ TOP BAR ═══════════════════ -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">🛣️</div>
+    <span id="app-title">RuralRoads India</span>
+  </div>
+  <div class="topbar-right">
+    <div class="status-pill online" id="network-status">Online</div>
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('en')">EN</button>
+      <button class="lang-btn" onclick="setLang('hi')">हिं</button>
+    </div>
+    <button class="user-btn" id="user-btn" onclick="toggleAuthPanel()">Sign In</button>
+  </div>
+</div>
+
+<!-- ═══════════════════ MAIN ═══════════════════════ -->
+<div class="main">
+
+  <!-- MAP -->
+  <div id="map">
+    <div class="map-toolbar">
+      <button class="map-tool-btn" id="tool-pan"    title="Pan/Select"  onclick="setTool('pan')"  >☝️</button>
+      <button class="map-tool-btn active" id="tool-draw"   title="Draw Road"   onclick="setTool('draw')" >✏️</button>
+      <button class="map-tool-btn" id="tool-upload" title="Upload GPX"  onclick="triggerGPX()"    >📁</button>
+      <button class="map-tool-btn" id="tool-locate" title="My Location" onclick="locateMe()"      >📍</button>
+      <button class="map-tool-btn" id="tool-layers" title="Map Layers"  onclick="toggleLayers()"  >🗺️</button>
+    </div>
+
+    <div class="map-legend">
+      <div class="legend-item"><div class="legend-line" style="background:#16a34a"></div>Verified</div>
+      <div class="legend-item"><div class="legend-line" style="background:#d97706"></div>Pending</div>
+      <div class="legend-item"><div class="legend-line" style="background:#dc2626"></div>Rejected</div>
+      <div class="legend-item"><div class="legend-line" style="background:#0ea5e9;border:1px dashed #0ea5e9"></div>Drawing</div>
+    </div>
+
+    <!-- Hidden GPX file input -->
+    <input type="file" id="gpx-input" accept=".gpx" class="hidden" onchange="handleGPXUpload(event)"/>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div class="panel">
+    <div class="panel-tabs">
+      <button class="tab-btn active" onclick="showTab('submit')" id="tab-submit">✏️ <span data-key="submit">Submit</span></button>
+      <button class="tab-btn" onclick="showTab('roads')"  id="tab-roads" >🛤️ <span data-key="roads">Roads</span></button>
+      <button class="tab-btn" onclick="showTab('profile')" id="tab-profile">👤 <span data-key="profile">Profile</span></button>
+      <button class="tab-btn" onclick="showTab('admin')"  id="tab-admin" >⚙️ Admin</button>
+    </div>
+
+    <!-- SUBMIT TAB -->
+    <div class="panel-body" id="body-submit">
+      <div class="section-title">🛤️ <span data-key="submitRoad">Submit a Road</span></div>
+
+      <div class="form-group">
+        <label data-key="drawInstruction">Draw on map or upload GPX</label>
+        <div class="upload-zone" id="upload-zone" onclick="triggerGPX()" 
+             ondragover="handleDragOver(event)" ondrop="handleDrop(event)">
+          <div style="font-size:24px;margin-bottom:6px">📁</div>
+          <span data-key="uploadHint">Tap to upload GPX file</span>
+          <div style="font-size:11px;margin-top:4px;opacity:.6" data-key="dragHint">or drag & drop here</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label data-key="roadName">Road Name</label>
+        <input type="text" id="road-name" placeholder="e.g. Rampur to Sisodia village road"/>
+      </div>
+
+      <div class="form-group">
+        <label data-key="roadType">Road Type</label>
+        <select id="road-type">
+          <option value="rural">Rural Road</option>
+          <option value="village">Village Path</option>
+          <option value="farm">Farm Track</option>
+          <option value="track">Dirt Track</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label data-key="state">State</label>
+        <select id="road-state">
+          <option value="">Select state...</option>
+          <option>Uttar Pradesh</option><option>Bihar</option><option>Madhya Pradesh</option>
+          <option>Rajasthan</option><option>Maharashtra</option><option>West Bengal</option>
+          <option>Odisha</option><option>Jharkhand</option><option>Chhattisgarh</option>
+          <option>Assam</option><option>Other</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label>District / Block</label>
+        <input type="text" id="road-area" placeholder="e.g. Varanasi Rural"/>
+      </div>
+
+      <div id="draw-preview" class="hidden" style="margin-bottom:14px">
+        <div style="background:var(--green-lt);border:1px solid var(--green);border-radius:8px;padding:10px;font-size:12px;color:var(--green)">
+          ✅ <strong id="preview-points">0</strong> points drawn · <strong id="preview-length">0</strong> km
+        </div>
+      </div>
+
+      <button class="btn btn-saffron btn-full" onclick="submitRoad()" id="submit-btn">
+        <span data-key="submitBtn">🚀 Submit Road</span>
+      </button>
+
+      <div id="validation-result" class="hidden" style="margin-top:14px">
+        <div class="section-title">🤖 AI Validation Result</div>
+        <div class="val-report" id="val-report-content"></div>
+      </div>
+    </div>
+
+    <!-- ROADS TAB -->
+    <div class="panel-body hidden" id="body-roads">
+      <div class="section-title">🛤️ <span data-key="recentRoads">Recent Submissions</span></div>
+      <div style="display:flex;gap:6px;margin-bottom:12px">
+        <button class="btn btn-sm btn-outline" onclick="filterRoads('verified')">✅ Verified</button>
+        <button class="btn btn-sm btn-outline" onclick="filterRoads('pending')">⏳ Pending</button>
+        <button class="btn btn-sm btn-outline" onclick="filterRoads('all')">All</button>
+      </div>
+      <div id="roads-list">
+        <div style="text-align:center;color:var(--muted);padding:32px;font-size:13px">
+          Loading roads...
+        </div>
+      </div>
+    </div>
+
+    <!-- PROFILE TAB -->
+    <div class="panel-body hidden" id="body-profile">
+      <div id="profile-logged-out" class="">
+        <div style="text-align:center;padding:32px 16px">
+          <div style="font-size:48px;margin-bottom:12px">🗺️</div>
+          <div style="font-size:15px;font-weight:600;margin-bottom:6px" data-key="joinTitle">Join the Mission</div>
+          <div style="font-size:13px;color:var(--muted);margin-bottom:20px" data-key="joinDesc">Help map rural India's roads. Every contribution matters.</div>
+          <button class="btn btn-primary btn-full" onclick="showAuth('signup')">Sign Up Free</button>
+          <div style="margin-top:10px;font-size:12px;color:var(--muted)">Already have an account? <a onclick="showAuth('login')" style="color:var(--sky);cursor:pointer">Sign in</a></div>
+        </div>
+      </div>
+
+      <div id="profile-logged-in" class="hidden">
+        <div class="score-card" id="score-card">
+          <div style="font-size:12px;opacity:.6;margin-bottom:8px">TRUST SCORE</div>
+          <div class="score-main" id="trust-score">--</div>
+          <div class="score-label">/100 contributor reputation</div>
+          <div class="score-stats">
+            <div class="score-stat">
+              <div class="score-stat-value" id="stat-submitted">0</div>
+              <div class="score-stat-label">Submitted</div>
+            </div>
+            <div class="score-stat">
+              <div class="score-stat-value" id="stat-accepted">0</div>
+              <div class="score-stat-label">Accepted</div>
+            </div>
+            <div class="score-stat">
+              <div class="score-stat-value" id="stat-km">0</div>
+              <div class="score-stat-label">km Mapped</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-title">🏅 Badges</div>
+        <div class="badges-grid" id="badges-grid">
+          <div style="color:var(--muted);font-size:12px">No badges yet. Start mapping!</div>
+        </div>
+
+        <div class="section-title" style="margin-top:16px">🏆 Leaderboard</div>
+        <div id="leaderboard-list">Loading...</div>
+
+        <div style="margin-top:20px">
+          <button class="btn btn-outline btn-full btn-sm" onclick="logout()">Sign Out</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ADMIN TAB -->
+    <div class="panel-body hidden" id="body-admin">
+      <div class="section-title">⚙️ Admin Dashboard</div>
+      <div class="admin-stats-grid" id="admin-stats-grid">
+        <div class="admin-stat-card"><div class="admin-stat-value" id="a-total">-</div><div class="admin-stat-label">Total Roads</div></div>
+        <div class="admin-stat-card"><div class="admin-stat-value" id="a-verified">-</div><div class="admin-stat-label">Verified</div></div>
+        <div class="admin-stat-card"><div class="admin-stat-value" id="a-pending">-</div><div class="admin-stat-label">Pending</div></div>
+        <div class="admin-stat-card"><div class="admin-stat-value" id="a-users">-</div><div class="admin-stat-label">Contributors</div></div>
+      </div>
+      <div class="section-title">🚩 Flagged Roads</div>
+      <div id="flagged-roads-list" style="font-size:12px;color:var(--muted)">Login as admin to view.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Mobile FAB -->
+<button class="map-fab" id="map-fab" onclick="setTool('draw')">✏️</button>
+
+<!-- Toast container -->
+<div class="toast-container" id="toast-container"></div>
+
+<!-- Auth Overlay -->
+<div class="auth-overlay hidden" id="auth-overlay">
+  <div class="auth-card">
+    <div class="auth-title" id="auth-title">Sign In</div>
+    <div class="auth-subtitle" id="auth-subtitle">Welcome back, road mapper</div>
+
+    <div id="signup-fields" class="hidden">
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" id="auth-fullname" placeholder="Your name"/>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Username or Email</label>
+      <input type="text" id="auth-login" placeholder="username or email"/>
+    </div>
+
+    <div class="form-group" id="email-field" class="hidden">
+      <label>Email</label>
+      <input type="email" id="auth-email" placeholder="you@example.com"/>
+    </div>
+
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="auth-password" placeholder="••••••••"/>
+    </div>
+
+    <button class="btn btn-primary btn-full" id="auth-submit-btn" onclick="submitAuth()">Sign In</button>
+
+    <div class="auth-switch" id="auth-switch">
+      Don't have an account? <a onclick="toggleAuthMode()">Sign up</a>
+    </div>
+    <div style="text-align:center;margin-top:10px">
+      <a onclick="closeAuth()" style="font-size:12px;color:var(--muted);cursor:pointer">Cancel</a>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════ SCRIPTS ═══════════════════ -->
+<script>
+// ════════════════════════════════════════════════════════════
+// APP STATE
+// ════════════════════════════════════════════════════════════
+const API_BASE = window.location.origin;
+let state = {
+  token: localStorage.getItem("rr_token"),
+  user: JSON.parse(localStorage.getItem("rr_user") || "null"),
+  currentTool: "draw",
+  drawnPoints: [],
+  mapInstance: null,
+  drawnPolyline: null,
+  roadPolylines: [],
+  lang: "en",
+  isOnline: navigator.onLine,
+  authMode: "login",
+};
+
+// ════════════════════════════════════════════════════════════
+// i18n
+// ════════════════════════════════════════════════════════════
+const i18n = {
+  en: {
+    submit: "Submit", roads: "Roads", profile: "Profile",
+    submitRoad: "Submit a Road", drawInstruction: "Draw on map or upload GPX",
+    uploadHint: "Tap to upload GPX file", dragHint: "or drag & drop here",
+    roadName: "Road Name", roadType: "Road Type", state: "State",
+    submitBtn: "🚀 Submit Road", recentRoads: "Recent Roads",
+    joinTitle: "Join the Mission", joinDesc: "Help map rural India's roads.",
+    appTitle: "RuralRoads India",
+  },
+  hi: {
+    submit: "सबमिट", roads: "सड़कें", profile: "प्रोफ़ाइल",
+    submitRoad: "सड़क सबमिट करें", drawInstruction: "नक्शे पर बनाएं या GPX अपलोड करें",
+    uploadHint: "GPX फ़ाइल अपलोड करें", dragHint: "या यहाँ खींचें",
+    roadName: "सड़क का नाम", roadType: "सड़क का प्रकार", state: "राज्य",
+    submitBtn: "🚀 सड़क सबमिट करें", recentRoads: "हालिया सड़कें",
+    joinTitle: "मिशन में शामिल हों", joinDesc: "भारत की ग्रामीण सड़कें मैप करें।",
+    appTitle: "ग्रामीण सड़कें",
+  }
+};
+
+function setLang(lang) {
+  state.lang = lang;
+  document.querySelectorAll("[data-key]").forEach(el => {
+    const key = el.getAttribute("data-key");
+    if (i18n[lang][key]) el.textContent = i18n[lang][key];
+  });
+  document.querySelectorAll(".lang-btn").forEach((b, i) => {
+    b.classList.toggle("active", (i === 0 && lang === "en") || (i === 1 && lang === "hi"));
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+// NETWORK
+// ════════════════════════════════════════════════════════════
+function updateNetworkStatus() {
+  state.isOnline = navigator.onLine;
+  const el = document.getElementById("network-status");
+  el.textContent = navigator.onLine ? "Online" : "Offline";
+  el.className = "status-pill " + (navigator.onLine ? "online" : "offline");
+  if (navigator.onLine) syncOfflineSubmissions();
+}
+
+window.addEventListener("online",  updateNetworkStatus);
+window.addEventListener("offline", updateNetworkStatus);
+
+// ════════════════════════════════════════════════════════════
+// MAP INIT (called by Mappls SDK callback)
+// ════════════════════════════════════════════════════════════
+function initMap() {
+  state.mapInstance = new mappls.Map("map", {
+    center: [20.5937, 78.9629],  // India center
+    zoom: 5,
+    zoomControl: true,
+    location: true,
+  });
+
+  state.mapInstance.on("load", () => {
+    loadRoadsOnMap("verified");
+    loadRoadsOnMap("pending");
+    loadRoadsOnMap("rejected");
+  });
+
+  // Click handler for drawing
+  state.mapInstance.on("click", (e) => {
+    if (state.currentTool !== "draw") return;
+    const { lat, lng } = e.lngLat || e;
+    addDrawPoint(lat, lng);
+  });
+
+  toast("Map loaded! Click to draw a road.", "info");
+}
+
+// Fallback if Mappls SDK not available (demo mode)
+window.addEventListener("load", () => {
+  setTimeout(() => {
+    if (!state.mapInstance) {
+      console.warn("Mappls SDK not loaded — running in demo mode");
+      document.getElementById("map").innerHTML = `
+        <div style="width:100%;height:100%;background:linear-gradient(135deg,#1a3a5c,#0a2540);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px">
+          <div style="font-size:48px">🗺️</div>
+          <div style="color:#fff;font-size:14px;opacity:.7">Map loading... (Add Mappls API key)</div>
+          <div style="color:#f97316;font-size:12px;font-family:monospace">Replace {MAPPLS_API_KEY} in index.html</div>
+        </div>`;
+    }
+  }, 3000);
+});
+
+// ════════════════════════════════════════════════════════════
+// DRAWING TOOL
+// ════════════════════════════════════════════════════════════
+function setTool(tool) {
+  state.currentTool = tool;
+  document.querySelectorAll(".map-tool-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById(`tool-${tool}`)?.classList.add("active");
+
+  if (tool !== "draw") {
+    document.getElementById("map-fab").style.background = "var(--sky)";
+  } else {
+    document.getElementById("map-fab").style.background = "var(--saffron)";
+  }
+}
+
+function addDrawPoint(lat, lng) {
+  state.drawnPoints.push({ lat, lng, timestamp: Date.now() });
+  updateDrawPreview();
+  renderDrawnPolyline();
+}
+
+function renderDrawnPolyline() {
+  if (!state.mapInstance || state.drawnPoints.length < 1) return;
+
+  if (state.drawnPolyline) {
+    state.drawnPolyline.remove?.();
+  }
+
+  if (state.drawnPoints.length >= 2) {
+    const lnglat = state.drawnPoints.map(p => [p.lng, p.lat]);
+    // Draw polyline on Mappls map
+    try {
+      state.drawnPolyline = new mappls.Polyline({
+        map: state.mapInstance,
+        path: lnglat,
+        strokeColor: "#0ea5e9",
+        strokeOpacity: 0.9,
+        strokeWeight: 4,
+        fitbounds: false,
+      });
+    } catch(e) { /* SDK not ready */ }
+  }
+}
+
+function updateDrawPreview() {
+  const pts = state.drawnPoints;
+  if (pts.length >= 2) {
+    const km = calculateDistance(pts);
+    document.getElementById("preview-points").textContent = pts.length;
+    document.getElementById("preview-length").textContent = km.toFixed(2);
+    document.getElementById("draw-preview").classList.remove("hidden");
+  }
+}
+
+function calculateDistance(points) {
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    total += haversineKm(points[i].lat, points[i].lng, points[i+1].lat, points[i+1].lng);
+  }
+  return total;
+}
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2-lat1) * Math.PI/180;
+  const dLng = (lng2-lng1) * Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function clearDrawing() {
+  state.drawnPoints = [];
+  state.drawnPolyline?.remove?.();
+  state.drawnPolyline = null;
+  document.getElementById("draw-preview").classList.add("hidden");
+}
+
+function locateMe() {
+  if (!navigator.geolocation) return toast("Geolocation not supported", "error");
+  navigator.geolocation.getCurrentPosition((pos) => {
+    const { latitude: lat, longitude: lng } = pos.coords;
+    state.mapInstance?.setCenter?.([lng, lat]);
+    state.mapInstance?.setZoom?.(14);
+    toast(`Located: ${lat.toFixed(4)}, ${lng.toFixed(4)}`, "success");
+  }, () => toast("Could not get location", "error"));
+}
+
+function toggleLayers() {
+  toast("Layer toggle — configure in Mappls SDK settings", "info");
+}
+
+// ════════════════════════════════════════════════════════════
+// GPX UPLOAD
+// ════════════════════════════════════════════════════════════
+function triggerGPX() {
+  document.getElementById("gpx-input").click();
+}
+
+function handleDragOver(e) {
+  e.preventDefault();
+  document.getElementById("upload-zone").classList.add("dragover");
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById("upload-zone").classList.remove("dragover");
+  const file = e.dataTransfer.files[0];
+  if (file) processGPXFile(file);
+}
+
+function handleGPXUpload(e) {
+  const file = e.target.files[0];
+  if (file) processGPXFile(file);
+}
+
+function processGPXFile(file) {
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const parser = new DOMParser();
+    const doc    = parser.parseFromString(e.target.result, "text/xml");
+    const trkpts = doc.querySelectorAll("trkpt");
+    const pts    = [];
+    trkpts.forEach(pt => {
+      const lat = parseFloat(pt.getAttribute("lat"));
+      const lng = parseFloat(pt.getAttribute("lon"));
+      const timeEl = pt.querySelector("time");
+      pts.push({ lat, lng, timestamp: timeEl ? new Date(timeEl.textContent).getTime()/1000 : null });
+    });
+    if (pts.length < 2) return toast("GPX file has no track points", "error");
+    state.drawnPoints = pts;
+    updateDrawPreview();
+    renderDrawnPolyline();
+    toast(`Loaded ${pts.length} GPS points from GPX`, "success");
+  };
+  reader.readAsText(file);
+}
+
+// ════════════════════════════════════════════════════════════
+// SUBMIT ROAD
+// ════════════════════════════════════════════════════════════
+async function submitRoad() {
+  if (!state.token) {
+    showAuth("login");
+    return toast("Please sign in to submit roads", "warning");
+  }
+
+  if (state.drawnPoints.length < 2) {
+    return toast("Please draw a road on the map first", "warning");
+  }
+
+  const btn = document.getElementById("submit-btn");
+  btn.innerHTML = '<div class="spinner"></div> Validating...';
+  btn.disabled  = true;
+
+  const payload = {
+    gps_points: state.drawnPoints,
+    name: document.getElementById("road-name").value || "Unnamed Road",
+    road_type: document.getElementById("road-type").value,
+    state: document.getElementById("road-state").value,
+    admin_area: document.getElementById("road-area").value,
+    offline_created_at: !state.isOnline ? new Date().toISOString() : null,
+  };
+
+  try {
+    const resp = await apiFetch("/api/submit-road", { method: "POST", body: JSON.stringify(payload) });
+    const data = await resp.json();
+
+    if (resp.ok || resp.status === 202) {
+      if (data.queued) {
+        toast("Saved offline — will sync when connected", "warning");
+      } else {
+        showValidationResult(data);
+        toast(`Road ${data.validation?.decision}! Confidence: ${(data.confidence*100).toFixed(0)}%`,
+              data.status === "verified" ? "success" : "info");
+        loadRoadsOnMap(data.status);
+        clearDrawing();
+      }
+    } else {
+      toast(data.error || "Submission failed", "error");
+    }
+  } catch(err) {
+    toast("Network error — saved offline", "warning");
+  } finally {
+    btn.innerHTML = '<span data-key="submitBtn">🚀 Submit Road</span>';
+    btn.disabled  = false;
+  }
+}
+
+function showValidationResult(data) {
+  const val = data.validation || {};
+  const qr  = data.quality_report || {};
+  const conf = Math.round((val.confidence || 0) * 100);
+  const cls  = conf >= 65 ? "high" : conf >= 40 ? "medium" : "low";
+
+  const html = `
+    <div class="val-item"><span>Decision</span><strong style="color:var(--${val.decision==='accepted'?'green':val.decision==='rejected'?'red':'amber'})">${(val.decision||'').toUpperCase()}</strong></div>
+    <div class="val-item"><span>Confidence</span><span>${conf}%</span></div>
+    <div class="val-item"><span>Grade</span><span>${qr.quality_grade || '-'}</span></div>
+    <div class="val-item"><span>Length</span><span>${((qr.geometry_stats?.length_km)||0).toFixed(2)} km</span></div>
+    <div class="val-item"><span>Avg Speed</span><span>${(qr.geometry_stats?.avg_speed_kmh||0).toFixed(1)} km/h</span></div>
+    <div class="val-item"><span>Anomaly Score</span><span>${((qr.anomaly_score||0)*100).toFixed(0)}%</span></div>
+    ${(val.violations||[]).length ? `<div style="margin-top:6px;color:var(--red);font-size:11px">⚠ ${val.violations.join(' | ')}</div>` : ''}
+    <div class="confidence-bar"><div class="confidence-fill ${cls}" style="width:${conf}%"></div></div>
+  `;
+  document.getElementById("val-report-content").innerHTML = html;
+  document.getElementById("validation-result").classList.remove("hidden");
+}
+
+// ════════════════════════════════════════════════════════════
+// LOAD ROADS ON MAP
+// ════════════════════════════════════════════════════════════
+const ROAD_COLORS = { verified: "#16a34a", pending: "#d97706", rejected: "#dc2626" };
+
+async function loadRoadsOnMap(status = "verified") {
+  if (!state.mapInstance) return;
+  try {
+    const resp = await fetch(`${API_BASE}/api/roads?status=${status}&limit=200`);
+    if (!resp.ok) return;
+    const data = await resp.json();
+    const color = ROAD_COLORS[status] || "#888";
+
+    (data.roads || []).forEach(road => {
+      if (!road.geometry?.coordinates?.length) return;
+      try {
+        const poly = new mappls.Polyline({
+          map: state.mapInstance,
+          path: road.geometry.coordinates.map(c => [c[0], c[1]]),
+          strokeColor: color,
+          strokeOpacity: status === "rejected" ? 0.4 : 0.8,
+          strokeWeight: status === "verified" ? 4 : 2,
+        });
+        state.roadPolylines.push(poly);
+      } catch(e) { /* SDK not ready */ }
+    });
+
+    if (status === "verified") loadRoadsList(data.roads);
+  } catch(e) { /* offline */ }
+}
+
+// ════════════════════════════════════════════════════════════
+// ROADS LIST
+// ════════════════════════════════════════════════════════════
+async function filterRoads(status) {
+  const resp = await fetch(`${API_BASE}/api/roads?status=${status}&limit=50`).catch(() => null);
+  if (!resp?.ok) return;
+  const data = await resp.json();
+  loadRoadsList(data.roads || []);
+}
+
+function loadRoadsList(roads) {
+  const el = document.getElementById("roads-list");
+  if (!roads.length) {
+    el.innerHTML = `<div style="text-align:center;color:var(--muted);padding:24px;font-size:13px">No roads found</div>`;
+    return;
+  }
+
+  el.innerHTML = roads.slice(0, 30).map(r => {
+    const conf = Math.round((r.confidence_score || 0) * 100);
+    const cls  = conf >= 65 ? "high" : conf >= 40 ? "medium" : "low";
+    const len  = r.length_meters ? (r.length_meters/1000).toFixed(2) : "?";
+    return `
+      <div class="road-card" onclick="focusRoad('${r.id}')">
+        <div class="road-card-header">
+          <span class="road-card-title">${r.name || "Unnamed Road"}</span>
+          <span class="badge-status ${r.status}">${r.status}</span>
+        </div>
+        <div class="road-card-meta">
+          <span>📏 ${len} km</span>
+          <span>🏷️ ${r.road_type || "rural"}</span>
+          <span>📅 ${new Date(r.created_at).toLocaleDateString("en-IN")}</span>
+        </div>
+        <div class="confidence-bar">
+          <div class="confidence-fill ${cls}" style="width:${conf}%"></div>
+        </div>
+      </div>`;
+  }).join("");
+}
+
+function focusRoad(id) {
+  toast("Opening road details...", "info");
+}
+
+// ════════════════════════════════════════════════════════════
+// PROFILE & LEADERBOARD
+// ════════════════════════════════════════════════════════════
+async function loadProfile() {
+  if (!state.token) {
+    document.getElementById("profile-logged-out").classList.remove("hidden");
+    document.getElementById("profile-logged-in").classList.add("hidden");
+    return;
+  }
+
+  document.getElementById("profile-logged-out").classList.add("hidden");
+  document.getElementById("profile-logged-in").classList.remove("hidden");
+
+  try {
+    const resp = await apiFetch("/api/auth/me");
+    const data = await resp.json();
+    const sc   = data.score || {};
+
+    document.getElementById("trust-score").textContent = Math.round(sc.trust_score || 50);
+    document.getElementById("stat-submitted").textContent = sc.total_submissions || 0;
+    document.getElementById("stat-accepted").textContent  = sc.accepted_roads || 0;
+    document.getElementById("stat-km").textContent        = (sc.total_km_mapped || 0).toFixed(1);
+
+    const badges = sc.badges || [];
+    document.getElementById("badges-grid").innerHTML = badges.length
+      ? badges.map(b => `<span class="badge-pill">${b.icon} ${b.name}</span>`).join("")
+      : `<div style="color:var(--muted);font-size:12px">No badges yet. Start mapping!</div>`;
+  } catch(e) { /* offline */ }
+
+  loadLeaderboard();
+}
+
+async function loadLeaderboard() {
+  try {
+    const resp = await fetch(`${API_BASE}/api/leaderboard?limit=10`);
+    const data = await resp.json();
+    const medals = ["gold", "silver", "bronze"];
+    document.getElementById("leaderboard-list").innerHTML = (data.leaderboard || []).map((u, i) => `
+      <div class="lb-row">
+        <div class="lb-rank ${medals[i] || ''}">${u.rank}</div>
+        <div class="lb-name">
+          <div>${u.username}</div>
+          <div style="font-size:11px;color:var(--muted)">${u.accepted_roads} roads · ${(u.total_km_mapped||0).toFixed(1)} km</div>
+        </div>
+        <div class="lb-score">${Math.round(u.trust_score)}</div>
+      </div>`).join("") || `<div style="color:var(--muted);font-size:12px">No data yet.</div>`;
+  } catch(e) { /* offline */ }
+}
+
+// ════════════════════════════════════════════════════════════
+// ADMIN
+// ════════════════════════════════════════════════════════════
+async function loadAdminStats() {
+  if (!state.token) return;
+  try {
+    const resp = await apiFetch("/api/admin/stats");
+    if (!resp.ok) return;
+    const d = await resp.json();
+    document.getElementById("a-total").textContent    = d.total_roads || 0;
+    document.getElementById("a-verified").textContent = d.verified || 0;
+    document.getElementById("a-pending").textContent  = d.pending || 0;
+    document.getElementById("a-users").textContent    = d.total_users || 0;
+  } catch(e) {}
+}
+
+// ════════════════════════════════════════════════════════════
+// AUTH
+// ════════════════════════════════════════════════════════════
+function showAuth(mode) {
+  state.authMode = mode;
+  document.getElementById("auth-overlay").classList.remove("hidden");
+  const isSignup = mode === "signup";
+  document.getElementById("auth-title").textContent    = isSignup ? "Create Account" : "Sign In";
+  document.getElementById("auth-subtitle").textContent = isSignup ? "Join the road mapping mission" : "Welcome back, mapper";
+  document.getElementById("auth-submit-btn").textContent = isSignup ? "Create Account" : "Sign In";
+  document.getElementById("auth-switch").innerHTML = isSignup
+    ? `Already have an account? <a onclick="toggleAuthMode()">Sign in</a>`
+    : `Don't have an account? <a onclick="toggleAuthMode()">Sign up</a>`;
+  document.getElementById("signup-fields").classList.toggle("hidden", !isSignup);
+  document.getElementById("email-field").classList.toggle("hidden", !isSignup);
+}
+
+function toggleAuthMode() {
+  showAuth(state.authMode === "login" ? "signup" : "login");
+}
+
+function closeAuth() {
+  document.getElementById("auth-overlay").classList.add("hidden");
+}
+
+function toggleAuthPanel() {
+  if (state.token) {
+    showTab("profile");
+  } else {
+    showAuth("login");
+  }
+}
+
+async function submitAuth() {
+  const login    = document.getElementById("auth-login").value.trim();
+  const password = document.getElementById("auth-password").value;
+  const fullname = document.getElementById("auth-fullname").value.trim();
+  const email    = document.getElementById("auth-email").value.trim();
+
+  const btn = document.getElementById("auth-submit-btn");
+  btn.innerHTML = '<div class="spinner" style="border-top-color:#fff;border-color:rgba(255,255,255,.3)"></div>';
+  btn.disabled  = true;
+
+  try {
+    const url  = state.authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+    const body = state.authMode === "signup"
+      ? { username: login, email, password, full_name: fullname }
+      : { username: login, password };
+
+    const resp = await fetch(`${API_BASE}${url}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json();
+
+    if (resp.ok) {
+      state.token = data.access_token;
+      state.user  = data.user;
+      localStorage.setItem("rr_token", state.token);
+      localStorage.setItem("rr_user", JSON.stringify(state.user));
+      document.getElementById("user-btn").textContent = state.user.username;
+      closeAuth();
+      loadProfile();
+      toast(`Welcome, ${state.user.username}! 🎉`, "success");
+    } else {
+      toast(data.error || "Authentication failed", "error");
+    }
+  } catch(e) {
+    toast("Network error", "error");
+  } finally {
+    btn.innerHTML = state.authMode === "signup" ? "Create Account" : "Sign In";
+    btn.disabled  = false;
+  }
+}
+
+function logout() {
+  state.token = null;
+  state.user  = null;
+  localStorage.removeItem("rr_token");
+  localStorage.removeItem("rr_user");
+  document.getElementById("user-btn").textContent = "Sign In";
+  loadProfile();
+  toast("Signed out", "info");
+}
+
+// ════════════════════════════════════════════════════════════
+// TABS
+// ════════════════════════════════════════════════════════════
+function showTab(tab) {
+  ["submit", "roads", "profile", "admin"].forEach(t => {
+    document.getElementById(`body-${t}`).classList.toggle("hidden", t !== tab);
+    document.getElementById(`tab-${t}`).classList.toggle("active", t === tab);
+  });
+  if (tab === "profile") loadProfile();
+  if (tab === "roads") filterRoads("verified");
+  if (tab === "admin") loadAdminStats();
+}
+
+// ════════════════════════════════════════════════════════════
+// API HELPER
+// ════════════════════════════════════════════════════════════
+function apiFetch(path, options = {}) {
+  return fetch(`${API_BASE}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}),
+      ...(options.headers || {}),
+    },
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+// OFFLINE SYNC
+// ════════════════════════════════════════════════════════════
+function syncOfflineSubmissions() {
+  if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+    navigator.serviceWorker.controller.postMessage({
+      type: "SYNC_NOW",
+      token: state.token,
+    });
+  }
+}
+
+navigator.serviceWorker?.addEventListener?.("message", (e) => {
+  if (e.data?.type === "SYNC_COMPLETE") {
+    const synced = (e.data.results || []).filter(r => r.status === "synced").length;
+    if (synced > 0) toast(`Synced ${synced} offline submission(s)`, "success");
+  }
+});
+
+// ════════════════════════════════════════════════════════════
+// TOAST
+// ════════════════════════════════════════════════════════════
+function toast(message, type = "info") {
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  const icons = { success: "✅", error: "❌", warning: "⚠️", info: "ℹ️" };
+  el.innerHTML = `<span>${icons[type]||""}</span><span>${message}</span>`;
+  document.getElementById("toast-container").appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ════════════════════════════════════════════════════════════
+// SERVICE WORKER REGISTRATION
+// ════════════════════════════════════════════════════════════
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js")
+      .then(() => console.log("[SW] Registered"))
+      .catch(e => console.warn("[SW] Failed:", e));
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════════════════════
+window.addEventListener("DOMContentLoaded", () => {
+  updateNetworkStatus();
+  if (state.user) {
+    document.getElementById("user-btn").textContent = state.user.username;
+  }
+  // Auto-load road list after a delay
+  setTimeout(() => filterRoads("verified"), 2000);
+});
+</script>
+</body>
+</html>

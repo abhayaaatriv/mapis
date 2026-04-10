@@ -1,0 +1,31 @@
+{
+  "name": "RuralRoads India",
+  "short_name": "RuralRoads",
+  "description": "Crowd-sourced rural road mapping platform for India",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a1628",
+  "theme_color": "#0a2540",
+  "orientation": "any",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "categories": ["maps", "utilities", "social"],
+  "lang": "en-IN",
+  "dir": "ltr",
+  "shortcuts": [
+    {
+      "name": "Submit Road",
+      "short_name": "Submit",
+      "url": "/?tab=submit",
+      "icons": [{ "src": "/icons/shortcut-submit.png", "sizes": "96x96" }]
+    },
+    {
+      "name": "View Leaderboard",
+      "short_name": "Rankings",
+      "url": "/?tab=profile",
+      "icons": [{ "src": "/icons/shortcut-lb.png", "sizes": "96x96" }]
+    }
+  ]
+}
